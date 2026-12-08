@@ -86,5 +86,6 @@ Planner overrides (environment):
 ## Notes
 
 - The model estimates Cartesian targets from RGB and proprioception. It does not receive metric depth.
+- Task-conditioned text is limited to the episode's language instruction and the official Detail Description (`obs["extra_info"]["detailed_instruction"]`), as the Agent Track rules require. No prompt text depends on the task name, and nothing carries over between episodes.
 - Data processing and training are unsupported.
 - A real episode needs `ROBODOJO_ROOT`, a RoboDojo client with CuRobo, and `ARK_API_KEY`.

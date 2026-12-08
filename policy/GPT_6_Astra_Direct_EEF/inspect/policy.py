@@ -28,8 +28,6 @@ from XPolicyLab.utils.openai_responses import (
     session_headers,
 )
 
-from .prior_attempt import load_prior_messages
-from .recipes import task_recipe
 from .trace import source_revision
 from .types import JOINT_CHANNELS, Action, ActionChunk, ActionSpace, Observation
 
@@ -907,29 +905,16 @@ def _tool_schemas(action_spec: RoboDojoActionSpec) -> list[dict[str, Any]]:
     ]
 
 
-def use_task_recipe(env: Mapping[str, str] | None = None) -> bool:
-    """Whether to append recipes/<task>.md when that file exists.
+def _goal_content(*, instruction: str | None, detailed_instruction: str | None) -> str:
+    """Goal turn: the episode's language instruction and the official Detail Description.
 
-    Default on. ``L4_INSPECT_USE_RECIPE=0`` keeps the files on disk but omits
-    ``TASK RECIPE:`` from the Goal turn.
+    The Agent Track allows no other task-conditioned text, so nothing here may
+    depend on the task name.
     """
-    return _optional_bool(env or {}, "L4_INSPECT_USE_RECIPE", True)
-
-
-def _goal_content(
-    *,
-    instruction: str | None,
-    task_name: str | None,
-    env: Mapping[str, str],
-) -> str:
     goal = f"Goal: {instruction or ''}"
-    if not task_name or not use_task_recipe(env):
+    if not detailed_instruction:
         return goal
-    recipe = task_recipe(task_name)
-    if recipe is None:
-        return goal
-    _, text = recipe
-    return f"{goal}\n\nTASK RECIPE:\n{text.rstrip()}"
+    return f"{goal}\n\nTask detail description:\n{detailed_instruction}"
 
 
 def _system_prompt(embodiment_docs: str | None = None) -> str:
@@ -1182,37 +1167,10 @@ class JointAgentPolicy:
         if not self._goal_sent:
             self._goal_text = _goal_content(
                 instruction=observation.instruction,
-                task_name=self._task_name,
-                env=self._env,
+                detailed_instruction=observation.extra.get("detailed_instruction"),
             )
             self._messages.append({"role": "user", "content": self._goal_text})
-            self._append_prior_attempt()
             self._goal_sent = True
-
-    def _append_prior_attempt(self) -> None:
-        """Replay an earlier attempt's conversation, when one is configured."""
-        path = self._prior_transcript_path()
-        if not path:
-            return
-        note = _optional_str(self._env, "L4_INSPECT_PRIOR_NOTE", "") or None
-        try:
-            messages = load_prior_messages(
-                path, render_state=self._render_prior_state, note=note
-            )
-        except ValueError as error:
-            raise InfrastructureFailure(str(error)) from error
-        self._messages.extend(messages)
-
-    def _prior_transcript_path(self) -> str:
-        return _optional_str(self._env, "L4_INSPECT_PRIOR_TRANSCRIPT", "").strip()
-
-    def _render_prior_state(
-        self, state: Mapping[str, Any], instruction: str | None
-    ) -> str:
-        """A replayed turn's joint state, in the same shape as a live one."""
-        return _state_text(
-            list(state), [float(value) for value in state.values()], instruction
-        )
 
     def act(self, observation: Observation) -> ActionChunk:
         if self._calls >= self._max_llm_calls:
@@ -1378,11 +1336,11 @@ class JointAgentPolicy:
                 else {}
             ),
             "scene": {"init_seed": self._layout_id},
-            "prior_transcript": self._prior_transcript_path() or None,
             # Every word the model was given, so a published transcript can be
             # read without the code that produced it. The three cover the whole
             # prompt between them: the system message carries the embodiment
-            # notes, the goal turn carries the task recipe, and the tool schema
+            # notes, the goal turn carries the instruction and the official
+            # Detail Description, and the tool schema
             # carries the bounds, the units and the angle convention. Taken
             # from the messages as sent rather than regenerated, because what
             # this has to record is what the model saw.
@@ -1407,7 +1365,6 @@ class JointAgentPolicy:
             "policy_config": {
                 "depth": self._depth,
                 "max_llm_calls": self._max_llm_calls,
-                "use_recipe": use_task_recipe(self._env),
                 "task": self._task_name,
                 "keep_all_images": self._keep_all_images,
                 "cache_session_id": self._session_id,

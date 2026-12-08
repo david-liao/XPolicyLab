@@ -154,6 +154,10 @@ def _observation(task_env: Any, policy_step: int) -> Observation:
     task_name = getattr(task_env, "task_name", None)
     if isinstance(task_name, str) and task_name.strip():
         extra["task"] = task_name.strip()
+    extra_info = raw.get("extra_info")
+    detailed = extra_info.get("detailed_instruction") if isinstance(extra_info, dict) else None
+    if isinstance(detailed, str) and detailed.strip():
+        extra["detailed_instruction"] = detailed.strip()
     return Observation(
         images=images,
         state=raw.get("state") or {},
