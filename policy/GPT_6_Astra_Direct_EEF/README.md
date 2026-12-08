@@ -78,6 +78,8 @@ Planner overrides (environment):
 | --- | --- | --- |
 | `L4_INSPECT_PLANNER` | `astra` | `astra` → `gpt-6-astra`; `gpt55` → `gpt-5.5-2026-04-24` |
 | `L4_INSPECT_MODEL` | planner default | override the model id |
+| `L4_INSPECT_BASE_URL` | AIDP endpoint | provider base URL, e.g. `http://host:port/v1` |
+| `L4_INSPECT_API_STYLE` | planner default (`responses`) | `chat` (Azure chat/completions) or `openai_chat` (OpenAI-compatible chat/completions, e.g. vLLM) |
 | `L4_INSPECT_MAX_LLM_CALLS` | `100` | per-episode call budget |
 | `L4_INSPECT_DEPTH` | `off` | must stay `off` or unset |
 

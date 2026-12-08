@@ -43,6 +43,16 @@ def _execute(payload: dict[str, Any]) -> dict[str, Any]:
             timeout=timeout_s,
         )
         return _response_dict(client.responses.create(**request))
+    if api_style == "openai_chat":
+        from openai import OpenAI
+
+        client = OpenAI(
+            api_key=api_key,
+            base_url=str(payload["azure_endpoint"]),
+            max_retries=0,
+            timeout=timeout_s,
+        )
+        return _response_dict(client.chat.completions.create(**request))
     if api_style == "chat":
         from openai import AzureOpenAI
 

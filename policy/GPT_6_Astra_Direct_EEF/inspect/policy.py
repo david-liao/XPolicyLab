@@ -663,8 +663,9 @@ class AzureAgentClient:
         }
         worker_env = os.environ.copy()
         worker_env[self.api_key_env] = self.api_key
+        # -P: the script directory would put inspect/types.py ahead of stdlib types.
         process = subprocess.Popen(
-            [sys.executable, str(_PLANNER_WORKER_PATH)],
+            [sys.executable, "-P", str(_PLANNER_WORKER_PATH)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -760,6 +761,8 @@ class AzureAgentClient:
     ) -> dict[str, Any]:
         if self.uses_responses_api():
             return self._responses_complete(messages, tools)
+        if self.api_style == "openai_chat":
+            return self._openai_chat_complete(messages, tools)
         try:
             from openai import AzureOpenAI
         except ImportError:
@@ -774,6 +777,33 @@ class AzureAgentClient:
             )
         except Exception:
             raise InfrastructureFailure("failed to construct Azure client") from None
+        request = self._chat_request(messages, tools)
+        try:
+            response = client.chat.completions.create(**request)
+        except Exception as error:
+            raise classify_openai_error(error) from None
+        try:
+            return json.loads(response.model_dump_json())
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise InfrastructureFailure("provider returned malformed JSON") from None
+
+    def _openai_chat_complete(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """chat/completions on a plain OpenAI-compatible base URL (e.g. vLLM)."""
+        try:
+            from openai import OpenAI
+        except ImportError:
+            raise InfrastructureFailure("openai package is not installed") from None
+        try:
+            client = OpenAI(
+                api_key=self.api_key,
+                base_url=self.azure_endpoint,
+                max_retries=0,
+                timeout=self.timeout_s,
+            )
+        except Exception:
+            raise InfrastructureFailure("failed to construct OpenAI client") from None
         request = self._chat_request(messages, tools)
         try:
             response = client.chat.completions.create(**request)
