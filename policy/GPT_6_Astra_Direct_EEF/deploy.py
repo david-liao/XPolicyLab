@@ -12,6 +12,7 @@ from XPolicyLab.policy.GPT_6_Astra_Direct_EEF.inspect.policy import (
 )
 
 from .docs import eef_docs_from_joint_docs
+from .perception import PerceptionEefPolicy, SceneGeometry, perception_mode
 from .policy import EefAgentPolicy
 
 
@@ -39,13 +40,17 @@ def _planner(task_env: Any):
 
 
 def _policy_factory(*, action_spec, env, task_env):
-    return EefAgentPolicy(
-        action_spec=replace(
+    kwargs = {
+        "action_spec": replace(
             action_spec, docs=eef_docs_from_joint_docs(action_spec.docs)
         ),
-        env=env,
-        planner=_planner(task_env),
-    )
+        "env": env,
+        "planner": _planner(task_env),
+    }
+    mode = perception_mode(env)
+    if mode == "off":
+        return EefAgentPolicy(**kwargs)
+    return PerceptionEefPolicy(mode=mode, scene=SceneGeometry(task_env), **kwargs)
 
 
 def eval_one_episode(TASK_ENV: Any, model_client: Any) -> None:

@@ -18,10 +18,12 @@ UTILS_DIR="${XPL_ROOT}/utils"
 SERVER_SCRIPT="${SCRIPT_DIR}/setup_eval_policy_server.sh"
 CLIENT_SCRIPT="${SCRIPT_DIR}/setup_eval_env_client.sh"
 
-export XPL_POLICY_NAME=GPT_6_Astra_Direct_EEF
-export XPL_DEPLOY_YML="${SCRIPT_DIR}/deploy.yml"
-export XPL_CONDITION=L4-inspect-eef
-export L4_INSPECT_TRACE_NAMESPACE=xpolicylab-l4-inspect-eef
+# The perception-ablation wrappers (GPT_6_Astra_Direct_EEF_{Calib,Depth,Oracle})
+# reuse this script under their own policy name and condition.
+export XPL_POLICY_NAME="${XPL_POLICY_NAME:-GPT_6_Astra_Direct_EEF}"
+export XPL_DEPLOY_YML="${XPL_DEPLOY_YML:-${SCRIPT_DIR}/deploy.yml}"
+export XPL_CONDITION="${XPL_CONDITION:-L4-inspect-eef}"
+export L4_INSPECT_TRACE_NAMESPACE="${L4_INSPECT_TRACE_NAMESPACE:-xpolicylab-l4-inspect-eef}"
 
 # RoboDojo invokes this script from the adapter directory. Leave it before
 # any helper that may start Python.
@@ -44,10 +46,13 @@ policy_server_ip=localhost
 export ROBODOJO_RUN_ID="${ROBODOJO_RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
 export L4_INSPECT_ACTION_TYPE="${action_type}"
 export ROBODOJO_ACTION_TYPE="${action_type}"
+# Traces keep every camera frame (~100 MB per episode); point
+# L4_INSPECT_TRACE_ROOT at a large disk for sweeps.
+_trace_base="${L4_INSPECT_TRACE_ROOT:-${TMPDIR:-/tmp}}"
 if [[ -n "${L4_INSPECT_TRACE_NAMESPACE:-}" ]]; then
-    _trace_root="${TMPDIR:-/tmp}/${L4_INSPECT_TRACE_NAMESPACE}-${USER:-$(id -un)}"
+    _trace_root="${_trace_base}/${L4_INSPECT_TRACE_NAMESPACE}-${USER:-$(id -un)}"
 else
-    _trace_root="${TMPDIR:-/tmp}/xpolicylab-l4-inspect-${USER:-$(id -un)}"
+    _trace_root="${_trace_base}/xpolicylab-l4-inspect-${USER:-$(id -un)}"
 fi
 export L4_INSPECT_TRACE_DIR="${L4_INSPECT_TRACE_DIR:-${_trace_root}/${task_name}/seed-${seed}}"
 mkdir -p "${L4_INSPECT_TRACE_DIR}"

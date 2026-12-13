@@ -168,8 +168,7 @@ class EefAgentPolicy(JointAgentPolicy):
             "move_eef takes, arm joint angles as context you cannot command, "
             "and a task instruction. Move with move_eef by "
             "naming only the world-frame dimensions you want to change. "
-            "Cartesian targets must be estimated from RGB; no depth or "
-            "world-coordinate query is available. Respond with exactly one tool "
+            f"{self._perception_text()} Respond with exactly one tool "
             "call per turn. After each motion the next observation reports how "
             "far the grasp point ended up from what you asked for, so check it "
             "before assuming a motion landed. Two budgets run down at once and "
@@ -179,6 +178,13 @@ class EefAgentPolicy(JointAgentPolicy):
             "motion spends env steps in proportion to how far it travels, so a "
             "small correction is cheap and a long reach is not."
             f"\n\nEmbodiment notes:\n{self.action_spec.docs.strip()}"
+        )
+
+    def _perception_text(self) -> str:
+        """What the model may use, besides the images, to locate things."""
+        return (
+            "Cartesian targets must be estimated from RGB; no depth or "
+            "world-coordinate query is available."
         )
 
     # ------------------------------------------------------------------ #

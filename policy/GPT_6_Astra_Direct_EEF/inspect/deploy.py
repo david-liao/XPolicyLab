@@ -139,6 +139,13 @@ def _observation(task_env: Any, policy_step: int) -> Observation:
         if isinstance(view, dict) and "color" in view
     }
     extra: dict[str, Any] = {}
+    depths = {
+        name: np.asarray(view["depth"])
+        for name, view in camera_views.items()
+        if isinstance(view, dict) and "depth" in view
+    }
+    if depths:
+        extra["depth"] = depths
     for key in ("additional_info", "data_format_version", "env_idx"):
         if key in raw:
             extra[key] = raw[key]

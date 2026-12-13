@@ -1291,6 +1291,14 @@ class JointAgentPolicy:
                     self._tool_result(call["id"], turn_record["tool_result"])
                 )
                 return self._stop_chunk(name, arguments, observation)
+            query_result = self._handle_query_tool(name, arguments, observation)
+            if query_result is not None:
+                # A query moves nothing, so the turn continues on the same
+                # observation; it still spends one of the LLM calls.
+                turn_record["accepted"] = True
+                turn_record["tool_result"] = query_result
+                self._messages.append(self._tool_result(call["id"], query_result))
+                continue
             repair = f"unknown tool {name!r}"
             turn_record["validation_error"] = repair
             turn_record["tool_result"] = repair
@@ -1298,6 +1306,13 @@ class JointAgentPolicy:
             repair_attempts += 1
             if repair_attempts >= 3:
                 raise CapabilityFailure("Model kept failing to produce a valid tool call")
+
+    def _handle_query_tool(
+        self, name: str, arguments: Mapping[str, Any], observation: Observation
+    ) -> str | None:
+        """Answer a non-motion tool, or return None when ``name`` is not one."""
+        del name, arguments, observation
+        return None
 
     def confirm_executed(self, played: int) -> None:
         del played
